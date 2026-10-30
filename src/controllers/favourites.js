@@ -4,7 +4,7 @@ export default async function addToFavourites(req, res) {
   try {
     const userId = req.user.userId;
 
-    const { title, description, author, image, type } = req.body;
+    const { title, description, author, image, type, link, pdfUrl } = req.body;
 
     if (!title || !description || !author || !image || !type) {
       return res.status(400).json({
@@ -34,7 +34,9 @@ export default async function addToFavourites(req, res) {
       description,
       author,
       image,
-      type
+      type,
+      link,
+      pdfUrl,
     });
 
     await user.save();

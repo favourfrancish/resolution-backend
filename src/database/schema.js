@@ -143,6 +143,12 @@ const UserSchema = new Schema(
           type: String,
           enum: ["free", "catalogue"],
         },
+        link: {
+          type: String,
+        },
+        pdfUrl: {
+          type: String,
+        },
       },
     ],
   },
