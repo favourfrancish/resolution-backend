@@ -151,6 +151,13 @@ const UserSchema = new Schema(
         },
       },
     ],
+
+    circles: [
+      {
+        type: Schema.Types.ObjectId,
+        ref: "Circles",
+      },
+    ],
   },
   {
     timestamps: true,

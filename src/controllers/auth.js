@@ -1,4 +1,4 @@
-import User from "../database/schema.js";
+import User from "../database/userSchema.js";
 import bcrypt from "bcrypt";
 import jwt from "jsonwebtoken";
 

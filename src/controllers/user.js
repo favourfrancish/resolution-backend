@@ -1,20 +1,17 @@
-import User from "../database/schema.js";
+import User from "../database/userSchema.js";
 
 export default async function getProfile(req, res) {
-    try {
-        const user = await User.findById(req.user.userId).select("-password");
+  try {
+    const user = await User.findById(req.user.userId).select("-password");
 
-        return res.status(200).json({
-            user
-        });
+    return res.status(200).json({
+      user,
+    });
+  } catch (err) {
+    console.error(err);
 
-    } catch (err) {
-        console.error(err);
-
-        return res.status(500).json({
-            message: "Something went wrong"
-        });
-    }
+    return res.status(500).json({
+      message: "Something went wrong",
+    });
+  }
 }
-
-

@@ -1,4 +1,4 @@
-import User from "../database/schema.js";
+import User from "../database/userSchema.js";
 
 export default async function addResolution(req, res) {
   try {

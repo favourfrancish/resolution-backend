@@ -9,6 +9,7 @@ import bibleRoutes from "./routes/bible.js";
 import favouriteRoutes from "./routes/favourites.js";
 import cors from "cors";
 import cookieParser from "cookie-parser";
+import circleRoutes from "./routes/circle.js";
 
 dotenv.config();
 const app = express();
@@ -41,3 +42,4 @@ app.use("/api", thoughtRoutes);
 app.use("/api", resolutionRoutes);
 app.use("/api", bibleRoutes);
 app.use("/api", favouriteRoutes);
+app.use("/api", circleRoutes);
