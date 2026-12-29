@@ -33,7 +33,7 @@ const UserSchema = new Schema(
 
     image: {
       type: String,
-      default: null,
+      default: "/people.png",
     },
 
     resolutions: [
@@ -60,43 +60,37 @@ const UserSchema = new Schema(
       },
     ],
 
+    /* One entry per task. `week` is the Monday it belongs to, written as
+     * YYYY-MM-DD in the person's own time zone. */
     tasks: [
       {
-        year: {
-          type: Number,
+        title: {
+          type: String,
           required: true,
+          trim: true,
+          maxLength: 200,
         },
 
         week: {
-          type: Number,
+          type: String,
           required: true,
         },
 
-        task: [
-          {
-            title: {
-              type: String,
-              trim: true,
-            },
+        /* The resolution it works towards, when it has one. */
+        resolution: {
+          type: new Schema({ year: Number, index: Number }, { _id: false }),
+          default: null,
+        },
 
-            description: {
-              type: String,
-              trim: true,
-            },
-
-            resolutionIndex: {
-              type: Number,
-              required: true,
-            },
-
-            completed: {
-              type: Boolean,
-              default: false,
-            },
-          },
-        ],
+        completed: {
+          type: Boolean,
+          default: false,
+        },
       },
     ],
+
+    /* Weeks whose tasks have been written from the resolutions. */
+    plannedWeeks: [String],
 
     thoughts: [
       {
@@ -152,10 +146,20 @@ const UserSchema = new Schema(
       },
     ],
 
+    /* Ids of the books someone wants. */
+    cart: [String],
+
     circles: [
       {
         type: Schema.Types.ObjectId,
         ref: "Circles",
+      },
+    ],
+
+    receivedCircleRequests: [
+      {
+        type: mongoose.Schema.Types.ObjectId,
+        ref: "CircleRequest",
       },
     ],
   },

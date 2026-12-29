@@ -1,8 +1,10 @@
 import express from "express";
 import authenticate from "../middleware/auth.js";
-import getProfile from "../controllers/user.js";
+import { getProfile, getUsers } from "../controllers/user.js";
 
-const router = express.Router()
+const router = express.Router();
 
 router.get("/me", authenticate, getProfile);
-export default router
+router.get("/users/:circleId", authenticate, getUsers);
+
+export default router;

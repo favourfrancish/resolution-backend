@@ -38,6 +38,20 @@ const CircleSchema = new Schema(
         ref: "User",
       },
     ],
+
+    inviteSent: [
+      {
+        type: Schema.Types.ObjectId,
+        ref: "CircleRequest",
+      },
+    ],
+
+    messages: [
+      {
+        type: Schema.Types.ObjectId,
+        ref: "Messages",
+      },
+    ],
   },
   {
     timestamps: true,

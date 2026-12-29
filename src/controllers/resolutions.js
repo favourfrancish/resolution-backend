@@ -1,11 +1,25 @@
 import User from "../database/userSchema.js";
 
+const DAY = 24 * 60 * 60 * 1000;
+
+/** This year, or next year once December starts. The extra day on each side
+ * covers people whose clock is ahead of or behind the server's. */
+export function canWriteFor(year, now = Date.now()) {
+  return [now - DAY, now, now + 32 * DAY].some(
+    (time) => new Date(time).getFullYear() === year,
+  );
+}
+
 export default async function addResolution(req, res) {
   try {
     const userId = req.user.userId;
-    const { items, letter } = req.body;
+    const { items, letter, year = new Date().getFullYear() } = req.body;
 
-    const year = new Date().getFullYear();
+    if (!canWriteFor(year)) {
+      return res.status(400).json({
+        message: "You can write Resolutions for this year, or for next year from December",
+      });
+    }
 
     if (!Array.isArray(items) || items.length === 0) {
       return res.status(400).json({

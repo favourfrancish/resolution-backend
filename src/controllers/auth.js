@@ -2,6 +2,15 @@ import User from "../database/userSchema.js";
 import bcrypt from "bcrypt";
 import jwt from "jsonwebtoken";
 
+/** The live app and this server are on different sites, so browsers only keep
+ * the cookie there with SameSite=None, which needs HTTPS. Local development
+ * runs on plain HTTP. */
+const cookieFor = (req) => {
+    const secure = Boolean(req.headers.origin?.startsWith("https://"));
+
+    return { httpOnly: true, secure, sameSite: secure ? "none" : "lax" };
+};
+
 async function signup(req, res) {
     try {
         const { username, email, gender, password } = req.body;
@@ -17,7 +26,7 @@ async function signup(req, res) {
         }
 
         if (!gender) {
-            return res.status(400).json({ message: "Password is required" })
+            return res.status(400).json({ message: "Gender is required" })
         }
 
         if (password.length < 8) {
@@ -86,9 +95,7 @@ async function signin(req, res) {
         );
 
         res.cookie("token", token, {
-            httpOnly: true,
-            secure: true, // HTTP during local development
-            sameSite: "none",
+            ...cookieFor(req),
             maxAge: 24 * 60 * 60 * 1000,
         })
 
@@ -107,7 +114,7 @@ async function signin(req, res) {
 
 async function signout(req, res) {
     try {
-        res.clearCookie("token");
+        res.clearCookie("token", cookieFor(req));
 
         return res.status(200).json({
             message: "Signed Out successfully"

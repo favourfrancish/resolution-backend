@@ -10,6 +10,11 @@ import favouriteRoutes from "./routes/favourites.js";
 import cors from "cors";
 import cookieParser from "cookie-parser";
 import circleRoutes from "./routes/circle.js";
+import messageRoutes from "./routes/message.js";
+import updateRoutes from "./routes/update.js";
+import taskRoutes from "./routes/tasks.js";
+import cartRoutes from "./routes/cart.js";
+import sharedRoutes from "./routes/shared.js";
 
 dotenv.config();
 const app = express();
@@ -17,7 +22,7 @@ app.use(express.json());
 
 app.use(
   cors({
-    origin: ["http://localhost:5173", "https://resolution-gamma.vercel.app"],
+    origin: ["http://localhost:5173", "https://resolution-gamma.vercel.app", "http://192.168.0.128:5173"],
     credentials: true,
   }),
 );
@@ -43,3 +48,9 @@ app.use("/api", resolutionRoutes);
 app.use("/api", bibleRoutes);
 app.use("/api", favouriteRoutes);
 app.use("/api", circleRoutes);
+app.use("/api", messageRoutes);
+app.use("/api", updateRoutes);
+app.use("/api", taskRoutes);
+app.use("/api", cartRoutes);
+app.use("/api", sharedRoutes);
+

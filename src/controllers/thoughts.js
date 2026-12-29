@@ -79,3 +79,35 @@ export async function pinThought(req, res) {
     });
   }
 };
+
+export async function deleteThought(req, res) {
+  try {
+    const { thoughtId } = req.params;
+
+    const user = await User.findOneAndUpdate(
+      {
+        _id: req.user.userId,
+        "thoughts._id": thoughtId,
+      },
+      {
+        $pull: { thoughts: { _id: thoughtId } },
+      },
+    );
+
+    if (!user) {
+      return res.status(404).json({
+        message: "Thought not found",
+      });
+    }
+
+    return res.status(200).json({
+      message: "Thought deleted successfully",
+    });
+  } catch (err) {
+    console.error(err);
+
+    return res.status(500).json({
+      message: "Something went wrong",
+    });
+  }
+}

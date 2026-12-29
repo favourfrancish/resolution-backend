@@ -51,3 +51,29 @@ export default async function addToFavourites(req, res) {
     });
   }
 }
+
+export async function removeFromFavourites(req, res) {
+  try {
+    const { bookId } = req.params;
+
+    const user = await User.findOneAndUpdate(
+      { _id: req.user.userId, "favouriteBooks._id": bookId },
+      { $pull: { favouriteBooks: { _id: bookId } } },
+    );
+
+    if (!user) {
+      return res.status(404).json({
+        message: "Book is not in favourites",
+      });
+    }
+
+    return res.status(200).json({
+      message: "Favourite book removed",
+    });
+  } catch (err) {
+    console.error(err);
+    return res.status(500).json({
+      message: "Something went wrong",
+    });
+  }
+}
