@@ -1,6 +1,7 @@
 import mongoose from "mongoose";
 import { Circles, CircleRequest } from "../database/circleSchema.js";
 import Messages from "../database/messageSchema.js";
+import Notification from "../database/notificationSchema.js";
 import Shared from "../database/sharedSchema.js";
 import User from "../database/userSchema.js";
 import { chooseResolutions } from "./shared.js";
@@ -67,6 +68,9 @@ const deleteCircle = async (req, res) => {
 
       // Delete everything shared with this Circle
       await Shared.deleteMany({ circle: circleId }).session(session);
+
+      // Delete what people were told about it
+      await Notification.deleteMany({ circle: circleId }).session(session);
 
       // Delete all invitations belonging to this Circle
       await CircleRequest.deleteMany({
@@ -434,6 +438,15 @@ const leaveCircle = async (req, res) => {
 
     // What someone shared was for the Circle they were in
     await Shared.deleteMany({ circle: circleId, sharedBy: userId });
+    await Messages.deleteMany({
+      circle: circleId,
+      sender: userId,
+      type: "thought",
+    });
+    await Notification.deleteMany({
+      circle: circleId,
+      $or: [{ to: userId }, { from: userId, kind: "thought" }],
+    });
 
     const user = await User.findByIdAndUpdate(userId, {
       $pull: { circles: circleId },

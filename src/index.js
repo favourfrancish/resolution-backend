@@ -15,6 +15,9 @@ import updateRoutes from "./routes/update.js";
 import taskRoutes from "./routes/tasks.js";
 import cartRoutes from "./routes/cart.js";
 import sharedRoutes from "./routes/shared.js";
+import commentRoutes from "./routes/comments.js";
+import notificationRoutes from "./routes/notifications.js";
+import { APP_ORIGINS } from "./config.js";
 
 dotenv.config();
 const app = express();
@@ -22,7 +25,7 @@ app.use(express.json());
 
 app.use(
   cors({
-    origin: ["http://localhost:5173", "https://resolution-gamma.vercel.app", "http://192.168.0.128:5173"],
+    origin: APP_ORIGINS,
     credentials: true,
   }),
 );
@@ -53,4 +56,6 @@ app.use("/api", updateRoutes);
 app.use("/api", taskRoutes);
 app.use("/api", cartRoutes);
 app.use("/api", sharedRoutes);
+app.use("/api", commentRoutes);
+app.use("/api", notificationRoutes);
 

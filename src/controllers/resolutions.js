@@ -87,3 +87,49 @@ export default async function addResolution(req, res) {
     });
   }
 }
+
+/** Marks one resolution as achieved, or takes that back. */
+export async function setAchieved(req, res) {
+  try {
+    const year = Number(req.params.year);
+    const index = Number(req.params.index);
+    const { achieved } = req.body;
+
+    if (typeof achieved !== "boolean")
+      return res
+        .status(400)
+        .json({ message: "Achieved must be true or false" });
+
+    if (!Number.isInteger(year) || !Number.isInteger(index) || index < 0)
+      return res.status(404).json({ message: "Resolution not found" });
+
+    const find = { _id: req.user.userId };
+    const resolution = { year, [`items.${index}`]: { $exists: true } };
+
+    if (!(await User.exists({ ...find, resolutions: { $elemMatch: resolution } })))
+      return res.status(404).json({ message: "Resolution not found" });
+
+    // Marking it twice keeps the first date.
+    await User.updateOne(
+      {
+        ...find,
+        resolutions: {
+          $elemMatch: achieved
+            ? { ...resolution, "achieved.index": { $ne: index } }
+            : resolution,
+        },
+      },
+      achieved
+        ? { $push: { "resolutions.$.achieved": { index, at: new Date() } } }
+        : { $pull: { "resolutions.$.achieved": { index } } },
+    );
+
+    return res
+      .status(200)
+      .json({ message: achieved ? "Achieved" : "No longer achieved" });
+  } catch (err) {
+    console.error(err);
+
+    return res.status(500).json({ message: "Something went wrong" });
+  }
+}

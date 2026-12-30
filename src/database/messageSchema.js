@@ -15,7 +15,7 @@ const messageSchema = new mongoose.Schema(
       required: true,
     },
 
-    /* A message is words, a photo, or a photo with a caption. */
+    /* A message is words, a photo, a photo with a caption, or a thought. */
     image: {
       type: String,
       default: null,
@@ -28,12 +28,13 @@ const messageSchema = new mongoose.Schema(
         return !this.image;
       },
       trim: true,
-      maxlength: 600,
+      /* Thoughts can be this long. Messages are kept shorter when sent. */
+      maxlength: 5000,
     },
 
     type: {
       type: String,
-      enum: ["text", "system"],
+      enum: ["text", "system", "thought"],
       default: "text",
     },
   },

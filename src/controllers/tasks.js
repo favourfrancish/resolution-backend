@@ -108,18 +108,30 @@ export async function planWeek(req, res) {
 
     if (!user) return res.status(404).json({ message: "User not found" });
 
-    const { year, items } = resolutionsForWeek(user.resolutions, week) ?? {};
+    const {
+      year,
+      items = [],
+      achieved = [],
+    } = resolutionsForWeek(user.resolutions, week) ?? {};
 
-    if (!items?.length || user.plannedWeeks.includes(week))
+    // The places of the resolutions that still need tasks
+    const open = [...items.keys()].filter(
+      (index) => !achieved.some((entry) => entry.index === index),
+    );
+
+    if (!open.length || user.plannedWeeks.includes(week))
       return res.status(200).json({ tasks: user.tasks });
 
     const written = await writeWeek({
-      items: [...items],
+      items: open.map((index) => items[index]),
       week,
       earlier: user.tasks
-        .filter(({ resolution }) => resolution?.year === year)
+        .filter(
+          ({ resolution }) =>
+            resolution?.year === year && open.includes(resolution.index),
+        )
         .map(({ title, completed, resolution }) => ({
-          index: resolution.index,
+          index: open.indexOf(resolution.index),
           title,
           completed,
         })),
@@ -135,7 +147,7 @@ export async function planWeek(req, res) {
             $each: written.map(({ index, title }) => ({
               title,
               week,
-              resolution: { year, index },
+              resolution: { year, index: open[index] },
             })),
           },
         },

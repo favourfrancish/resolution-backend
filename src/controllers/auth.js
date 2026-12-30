@@ -65,10 +65,10 @@ async function signin(req, res) {
     try {
         const { email, password } = req.body;
 
-        if (!email) {
+        if (typeof email !== "string" || !email) {
             return res.status(400).json({ message: "Email is required" })
         }
-        if (!password) {
+        if (typeof password !== "string" || !password) {
             return res.status(400).json({ message: "Password is required" })
         }
 

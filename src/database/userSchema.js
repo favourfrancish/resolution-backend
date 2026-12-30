@@ -25,6 +25,18 @@ const UserSchema = new Schema(
       minLength: 8,
     },
 
+    /* The link for choosing a new password, while one is waiting to be used. */
+    passwordReset: {
+      type: new Schema({ hash: String, expires: Date }, { _id: false }),
+      select: false,
+    },
+
+    /* Sessions from before this no longer count. */
+    passwordChangedAt: {
+      type: Date,
+      select: false,
+    },
+
     gender: {
       type: String,
       enum: ["male", "female"],
@@ -57,6 +69,17 @@ const UserSchema = new Schema(
         deadline: {
           type: Date,
         },
+
+        /* The ones reached so far, by their place in `items`. */
+        achieved: [
+          new Schema(
+            {
+              index: { type: Number, required: true },
+              at: { type: Date, required: true },
+            },
+            { _id: false },
+          ),
+        ],
       },
     ],
 

@@ -1,6 +1,8 @@
 import Shared from "../database/sharedSchema.js";
 import { Circles } from "../database/circleSchema.js";
+import Notification from "../database/notificationSchema.js";
 import User from "../database/userSchema.js";
+import { notify } from "../services/notify.js";
 
 const fail = (res, err) => {
   console.error(err);
@@ -37,12 +39,13 @@ export async function chooseResolutions({ circleId, userId, chosen, session }) {
   if (!contents.length && resolutions.some((entry) => entry.year >= year))
     return "Choose at least one resolution to share";
 
-  await Shared.deleteMany(
-    { circle: circleId, sharedBy: userId, kind: "resolution" },
-    { session },
-  );
+  // The ones that stay keep their cheers.
+  const mine = { circle: circleId, sharedBy: userId, kind: "resolution" };
+  await Shared.deleteMany({ ...mine, content: { $nin: contents } }, { session });
+  const kept = await Shared.find(mine).distinct("content").session(session ?? null);
+
   await Shared.insertMany(
-    contents.map((content) => ({
+    contents.filter((content) => !kept.includes(content)).map((content) => ({
       circle: circleId,
       sharedBy: userId,
       kind: "resolution",
@@ -74,6 +77,60 @@ export async function setResolutions(req, res) {
   }
 }
 
+/** The person's resolution with these words. The same words may be there for more
+ * than one year: this year's come first, then the latest. */
+function findResolution({ resolutions }, content) {
+  const thisYear = new Date().getFullYear();
+
+  return resolutions
+    .filter(({ items }) => items.includes(content))
+    .sort(
+      (a, b) =>
+        (b.year === thisYear) - (a.year === thisYear) || b.year - a.year,
+    )[0];
+}
+
+/** How a shared resolution is going: which weeks had tasks and whether they were
+ * done. What the tasks say stays private. */
+function progressOf(person, content) {
+  const resolution = person && findResolution(person, content);
+  if (!resolution) return { year: null, index: 0, achievedAt: null, tasks: [] };
+
+  const { year, items, achieved = [] } = resolution;
+  const index = items.indexOf(content);
+
+  return {
+    year,
+    index,
+    achievedAt: achieved.find((entry) => entry.index === index)?.at ?? null,
+    tasks: person.tasks
+      .filter(
+        (task) =>
+          task.resolution?.year === year && task.resolution.index === index,
+      )
+      .map(({ week, completed }) => ({ week, completed })),
+  };
+}
+
+/** The Monday of this week. */
+function thisWeek() {
+  const day = new Date();
+  day.setUTCDate(day.getUTCDate() - ((day.getUTCDay() + 6) % 7));
+
+  return day.toISOString().slice(0, 10);
+}
+
+/** How often a resolution was cheered and by whom, latest first. */
+const cheersOf = (cheers = [], userId) => ({
+  count: cheers.length,
+  names: [
+    ...new Set(cheers.map(({ by }) => by?.username).filter(Boolean).reverse()),
+  ],
+  mine: cheers.some(
+    ({ by, week }) => by?._id.equals(userId) && week === thisWeek(),
+  ),
+});
+
 export async function getShared(req, res) {
   try {
     const { circleId } = req.params;
@@ -81,74 +138,80 @@ export async function getShared(req, res) {
     if (!(await findMyCircle(circleId, req.user.userId)))
       return res.status(404).json({ message: "Circle not found" });
 
-    const shared = await Shared.find({ circle: circleId })
-      .sort({ createdAt: -1 })
-      .populate("sharedBy", "username image");
+    const shared = await Shared.find({ circle: circleId, kind: "resolution" })
+      .sort({ _id: 1 })
+      .populate("sharedBy", "username image")
+      .populate("cheers.by", "username")
+      .lean();
+    const people = await User.find({
+      _id: { $in: shared.map(({ sharedBy }) => sharedBy?._id) },
+    })
+      .select(
+        "resolutions.year resolutions.items resolutions.achieved tasks.week tasks.completed tasks.resolution",
+      )
+      .lean();
+    const byId = new Map(people.map((person) => [String(person._id), person]));
 
-    return res.status(200).json({ shared });
+    // In the order their owner wrote them, whenever each was chosen.
+    return res.status(200).json({
+      shared: shared
+        .map((item) => ({
+          ...item,
+          ...progressOf(byId.get(String(item.sharedBy?._id)), item.content),
+          cheers: cheersOf(item.cheers, req.user.userId),
+        }))
+        .sort((a, b) => a.year - b.year || a.index - b.index),
+    });
   } catch (err) {
     return fail(res, err);
   }
 }
 
-/** Shares a thought. Resolutions are chosen on joining, or changed above. */
-export async function share(req, res) {
+/** Says well done to someone in the Circle, once a week for each resolution. */
+export async function setCheer(req, res) {
   try {
-    const { circleId } = req.params;
-    const { content } = req.body;
-    const userId = req.user.userId;
+    const { circleId, sharedId } = req.params;
+    const { cheered } = req.body;
+    const { userId } = req.user;
 
-    if (typeof content !== "string" || !content.trim())
-      return res.status(400).json({ message: "There is nothing to share" });
-
-    if (content.trim().length > 5000)
-      return res
-        .status(400)
-        .json({ message: "Only 5,000 characters can be shared at once" });
+    if (typeof cheered !== "boolean")
+      return res.status(400).json({ message: "Cheered must be true or false" });
 
     if (!(await findMyCircle(circleId, userId)))
       return res.status(404).json({ message: "Circle not found" });
 
-    const item = {
-      circle: circleId,
-      sharedBy: userId,
-      kind: "thought",
-      content: content.trim(),
-    };
+    const cheer = { by: userId, week: thisWeek() };
+    const find = { _id: sharedId, circle: circleId, sharedBy: { $ne: userId } };
+    const shared = await Shared.findOne(find);
 
-    if (await Shared.exists(item))
-      return res
-        .status(409)
-        .json({ message: "You already shared this with that Circle" });
-
-    await Shared.create(item);
-
-    return res.status(201).json({ message: "Shared with your Circle" });
-  } catch (err) {
-    return fail(res, err);
-  }
-}
-
-/** Whoever shared something can take it back, and so can a Circle admin. */
-export async function unshare(req, res) {
-  try {
-    const { circleId, sharedId } = req.params;
-    const userId = req.user.userId;
-    const circle = await findMyCircle(circleId, userId);
-
-    if (!circle) return res.status(404).json({ message: "Circle not found" });
-
-    const isAdmin = circle.admins.some((admin) => admin.equals(userId));
-    const removed = await Shared.findOneAndDelete({
-      _id: sharedId,
-      circle: circleId,
-      ...(isAdmin ? {} : { sharedBy: userId }),
-    });
-
-    if (!removed)
+    if (!shared)
       return res.status(404).json({ message: "That is no longer shared" });
 
-    return res.status(200).json({ message: "Removed from the Circle" });
+    const { modifiedCount } = await Shared.updateOne(
+      cheered
+        ? { ...find, cheers: { $not: { $elemMatch: cheer } } }
+        : { ...find, cheers: { $elemMatch: cheer } },
+      cheered ? { $push: { cheers: cheer } } : { $pull: { cheers: cheer } },
+    );
+
+    if (modifiedCount && cheered)
+      await notify([shared.sharedBy], {
+        from: userId,
+        kind: "cheer",
+        about: shared._id,
+        circle: circleId,
+        text: shared.content,
+      });
+
+    if (modifiedCount && !cheered)
+      await Notification.deleteMany({
+        from: userId,
+        kind: "cheer",
+        about: shared._id,
+        createdAt: { $gte: new Date(cheer.week) },
+      });
+
+    return res.status(200).json({ message: cheered ? "Cheered" : "Taken back" });
   } catch (err) {
     return fail(res, err);
   }

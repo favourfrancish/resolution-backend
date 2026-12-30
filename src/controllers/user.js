@@ -1,6 +1,7 @@
 import { Circles } from "../database/circleSchema.js";
 import User from "../database/userSchema.js";
 import { CircleRequest } from "../database/circleSchema.js";
+import { isOwner } from "../services/owner.js";
 
 const getProfile = async (req, res) => {
   try {
@@ -20,7 +21,7 @@ const getProfile = async (req, res) => {
     });
 
     return res.status(200).json({
-      user,
+      user: user && { ...user.toObject(), isOwner: isOwner(user) },
     });
   } catch (err) {
     console.error(err);
